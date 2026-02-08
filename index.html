@@ -3,28 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MC Forum + Replies</title>
+    <title>Minecraft Online Forum</title>
     <style>
         :root {
             --bg: #1a1a1b; --card: #272729; --accent: #45a049; --text: #d7dadc;
         }
-        body { font-family: sans-serif; background: var(--bg); color: var(--text); margin: 0; }
-        header { background: #2d2d2e; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #343536; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+        header { background: #2d2d2e; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent); }
         .container { max-width: 800px; margin: 20px auto; padding: 0 15px; }
         
-        /* Кнопки и инпуты */
-        input, textarea { width: 100%; padding: 10px; margin: 10px 0; background: #343536; border: 1px solid #474748; color: white; border-radius: 4px; box-sizing: border-box; }
-        button { background: var(--accent); color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        input, textarea { width: 100%; padding: 12px; margin: 10px 0; background: #343536; border: 1px solid #474748; color: white; border-radius: 4px; box-sizing: border-box; }
+        button { background: var(--accent); color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        button:hover { opacity: 0.8; }
+        button:disabled { background: #555; cursor: not-allowed; }
         .btn-back { background: #555; margin-bottom: 15px; }
 
-        /* Темы */
-        .thread-card { background: var(--card); padding: 15px; border-radius: 5px; margin-bottom: 10px; cursor: pointer; border: 1px solid #343536; }
-        .thread-card:hover { border-color: #818384; }
-        .author { color: var(--accent); font-size: 0.8rem; }
+        .thread-card { background: var(--card); padding: 20px; border-radius: 6px; margin-bottom: 12px; cursor: pointer; border: 1px solid #343536; }
+        .thread-card:hover { border-color: var(--accent); }
+        .author { color: var(--accent); font-size: 0.9rem; display: flex; align-items: center; gap: 8px; font-weight: bold; }
+        .avatar { width: 28px; height: 28px; border-radius: 4px; image-rendering: pixelated; }
 
-        /* Секции */
         .hidden { display: none; }
-        .reply { background: #1a1a1b; border-left: 3px solid var(--accent); padding: 10px; margin-top: 10px; font-size: 0.9rem; }
+        .reply { background: #1a1a1b; border-left: 3px solid var(--accent); padding: 12px; margin-top: 10px; display: flex; gap: 12px; border-radius: 0 4px 4px 0; }
         
         @media (max-width: 600px) { .container { margin: 10px auto; } }
     </style>
@@ -32,45 +32,71 @@
 <body>
 
 <header>
-    <h2 style="margin:0; color:var(--accent)">MINE-FORUM</h2>
-    <div id="user-info" onclick="login()" style="cursor:pointer">Войти</div>
+    <h2 style="margin:0; letter-spacing: 1px;">MINE-FORUM</h2>
+    <div id="user-info" onclick="login()" style="cursor:pointer; background: #1a1a1b; padding: 5px 15px; border-radius: 20px; font-size: 14px; border: 1px solid var(--accent);">Войти</div>
 </header>
 
 <div class="container">
     <div id="view-main">
-        <div class="thread-card" style="cursor: default;">
+        <div class="thread-card" style="cursor: default; border-color: #444;">
             <h3>Создать новую тему</h3>
-            <input type="text" id="new-title" placeholder="Заголовок">
-            <textarea id="new-text" placeholder="Текст сообщения..."></textarea>
-            <button onclick="createThread()">Опубликовать</button>
+            <input type="text" id="new-title" placeholder="Заголовок темы...">
+            <textarea id="new-text" rows="3" placeholder="Текст вашего сообщения..."></textarea>
+            <button id="publish-btn" onclick="createThread()">Опубликовать на форуме</button>
         </div>
-        <hr style="border: 0.5px solid #343536; margin: 20px 0;">
-        <div id="threads-list"></div>
+        <div id="threads-list" style="text-align: center; padding: 20px;">Синхронизация с сервером...</div>
     </div>
 
     <div id="view-thread" class="hidden">
         <button class="btn-back" onclick="showMain()">← Назад к списку</button>
         <div id="opened-thread-content"></div>
         
-        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #343536;">
-            <h4>Ответить в тему:</h4>
-            <textarea id="reply-text" placeholder="Ваш ответ..."></textarea>
-            <button onclick="addReply()">Отправить ответ</button>
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #343536;">
+            <h4>Ваш ответ:</h4>
+            <textarea id="reply-text" placeholder="Введите текст ответа..."></textarea>
+            <button id="reply-btn" onclick="addReply()">Отправить сообщение</button>
         </div>
         <div id="replies-list"></div>
     </div>
 </div>
 
 <script>
-    let threads = [
-        { id: 1, title: "Как найти алмазы?", author: "Admin", text: "Ребята, на какой высоте сейчас больше всего алмазов?", replies: [] },
-        { id: 2, title: "Правила сервера", author: "Moder", text: "Не гриферить и не читерить!", replies: [] }
-    ];
+    // Твои настройки JSONbin
+    const BIN_ID = '6989008d43b1c97be96f5ebd'; 
+    const API_KEY = '$2a$10$nHMrwYYjBCY9PohL53NqSu.g1XCWfHx.uu5XlhecbRxeSGblZTaI2'; // ЗАМЕНИ ЭТО НА СВОЙ API KEY!
+    const URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+    let threads = [];
     let currentThreadId = null;
 
-    // Авторизация
+    // Загрузка данных
+    async function loadData() {
+        try {
+            const res = await fetch(URL + '/latest', {
+                headers: { 'X-Master-Key': API_KEY }
+            });
+            const json = await res.json();
+            threads = json.record.threads || [];
+            renderThreads();
+        } catch (e) {
+            document.getElementById('threads-list').innerText = "Ошибка доступа. Проверь API_KEY!";
+        }
+    }
+
+    // Сохранение данных
+    async function saveData() {
+        await fetch(URL, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Master-Key': API_KEY
+            },
+            body: JSON.stringify({ threads: threads })
+        });
+    }
+
     function login() {
-        const nick = prompt("Ваш ник:");
+        const nick = prompt("Введите ваш ник в Minecraft:");
         if(nick) {
             localStorage.setItem('mc_nick', nick);
             renderUser();
@@ -82,75 +108,100 @@
         document.getElementById('user-info').innerText = nick;
     }
 
-    // Отображение списка тем
     function renderThreads() {
         const list = document.getElementById('threads-list');
-        list.innerHTML = '';
+        list.innerHTML = threads.length === 0 ? 'Тем пока нет. Будь первым!' : '';
         threads.forEach(t => {
             list.innerHTML += `
                 <div class="thread-card" onclick="openThread(${t.id})">
-                    <span class="author">Автор: ${t.author}</span>
-                    <h3>${t.title}</h3>
-                    <p style="color:#818384">${t.text.substring(0, 50)}...</p>
-                    <small>Ответов: ${t.replies.length}</small>
+                    <div class="author">
+                        <img src="https://mc-heads.net/avatar/${t.author}/24" class="avatar">
+                        ${t.author}
+                    </div>
+                    <h3 style="margin: 10px 0;">${t.title}</h3>
+                    <p style="color:#818384; margin: 0;">${t.text.substring(0, 80)}...</p>
+                    <div style="margin-top:10px; font-size: 12px; color: var(--accent);">💬 Ответов: ${t.replies.length}</div>
                 </div>
             `;
         });
     }
 
-    // Создание новой темы
-    function createThread() {
-        const title = document.getElementById('new-title').value;
-        const text = document.getElementById('new-text').value;
-        const author = localStorage.getItem('mc_nick') || "Аноним";
+    async function createThread() {
+        const titleInput = document.getElementById('new-title');
+        const textInput = document.getElementById('new-text');
+        const author = localStorage.getItem('mc_nick') || "Steve";
+        const btn = document.getElementById('publish-btn');
 
-        if(!title || !text) return alert("Заполни все поля!");
+        if(!titleInput.value || !textInput.value) return alert("Заполни все поля!");
 
-        threads.unshift({ id: Date.now(), title, author, text, replies: [] });
-        document.getElementById('new-title').value = '';
-        document.getElementById('new-text').value = '';
+        btn.disabled = true;
+        btn.innerText = "Публикация...";
+
+        threads.unshift({ 
+            id: Date.now(), 
+            title: titleInput.value, 
+            author: author, 
+            text: textInput.value, 
+            replies: [] 
+        });
+
+        await saveData();
+        
+        titleInput.value = '';
+        textInput.value = '';
+        btn.disabled = false;
+        btn.innerText = "Опубликовать на форуме";
         renderThreads();
     }
 
-    // Открытие темы
     function openThread(id) {
         currentThreadId = id;
         const thread = threads.find(t => t.id === id);
+        window.scrollTo(0,0);
         
         document.getElementById('view-main').classList.add('hidden');
         document.getElementById('view-thread').classList.remove('hidden');
         
         document.getElementById('opened-thread-content').innerHTML = `
-            <span class="author">Опубликовал: ${thread.author}</span>
-            <h1>${thread.title}</h1>
-            <p style="font-size: 1.1rem">${thread.text}</p>
+            <div class="author">
+                <img src="https://mc-heads.net/avatar/${thread.author}/32" class="avatar" style="width:32px; height:32px">
+                ${thread.author}
+            </div>
+            <h1 style="margin: 15px 0;">${thread.title}</h1>
+            <p style="font-size: 1.1rem; line-height: 1.6; background: #212122; padding: 15px; border-radius: 4px;">${thread.text}</p>
         `;
         renderReplies();
     }
 
-    // Ответы
-    function addReply() {
-        const text = document.getElementById('reply-text').value;
-        const author = localStorage.getItem('mc_nick') || "Аноним";
+    async function addReply() {
+        const textInput = document.getElementById('reply-text');
+        const author = localStorage.getItem('mc_nick') || "Steve";
+        const btn = document.getElementById('reply-btn');
         
-        if(!text) return;
+        if(!textInput.value) return;
 
+        btn.disabled = true;
         const thread = threads.find(t => t.id === currentThreadId);
-        thread.replies.push({ author, text });
+        thread.replies.push({ author, text: textInput.value });
         
-        document.getElementById('reply-text').value = '';
+        await saveData();
+        textInput.value = '';
+        btn.disabled = false;
         renderReplies();
     }
 
     function renderReplies() {
         const list = document.getElementById('replies-list');
         const thread = threads.find(t => t.id === currentThreadId);
-        list.innerHTML = '<h4>Ответы:</h4>';
+        list.innerHTML = `<h4 style="margin: 25px 0 10px;">Ответы (${thread.replies.length}):</h4>`;
         thread.replies.forEach(r => {
             list.innerHTML += `
                 <div class="reply">
-                    <b class="author">${r.author}:</b>
-                    <p style="margin: 5px 0 0 0">${r.text}</p>
+                    <img src="https://mc-heads.net/avatar/${r.author}/32" class="avatar" style="width:32px; height:32px">
+                    <div>
+                        <b style="color:var(--accent)">${r.author}:</b>
+                        <p style="margin: 5px 0 0 0">${r.text}</p>
+                    </div>
                 </div>
             `;
         });
@@ -159,12 +210,11 @@
     function showMain() {
         document.getElementById('view-main').classList.remove('hidden');
         document.getElementById('view-thread').classList.add('hidden');
-        renderThreads();
+        loadData(); 
     }
 
-    // Старт
     renderUser();
-    renderThreads();
+    loadData();
 </script>
 </body>
 </html>
